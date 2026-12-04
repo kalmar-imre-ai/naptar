@@ -3,8 +3,12 @@
 
     <!-- Értesítések megjelenítése (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Pontos időzítésű riasztások (Android 12+, a felhasználó külön engedélyezi) -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Pontos riasztás Android 13+ rendszeren: naptár/ébresztő appoknak automatikusan megadja a rendszer -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Android 12-12L rendszeren még ez kell (ott alapból engedélyezett) -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
     <!-- Riasztás után a telefon ébren tartása rövid ideig -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Emlékeztetők újraütemezése a telefon újraindítása után -->
