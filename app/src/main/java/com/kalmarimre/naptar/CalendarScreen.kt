@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,12 +39,14 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.time.temporal.IsoFields
 import java.util.Locale
 
 private val WEEKDAYS = listOf("H", "K", "Sz", "Cs", "P", "Szo", "V")
 private val ACCENT = Color(0xFF6D4AFF)
 private val SUCCESS = Color(0xFF3FB97A)
+private val WARN = Color(0xFFE0A030)
 private val CELL = Color(0x0FFFFFFF)
 private val BORDER = Color(0x1AFFFFFF)
 private val HU = Locale.forLanguageTag("hu-HU")
@@ -56,6 +60,18 @@ private fun fmtWhen(date: LocalDate, time: String?, name: String?): String {
         !time.isNullOrEmpty() -> "$base – $time"
         else -> base
     }
+}
+
+/** Az utolsó mentés ideje szövegben, és hogy érdemes-e már újat készíteni */
+private fun backupInfo(last: LocalDate?, today: LocalDate): Pair<String, Boolean> {
+    if (last == null) return "Még nem volt mentés." to true
+    val days = ChronoUnit.DAYS.between(last, today)
+    val text = when (days) {
+        0L -> "Utolsó mentés: ma"
+        1L -> "Utolsó mentés: tegnap"
+        else -> "Utolsó mentés: $days napja"
+    }
+    return text to (days > 30)
 }
 
 /** Saját rajzolt léptető nyíl. forward = true: jobbra mutat */
@@ -103,6 +119,8 @@ fun CalendarScreen() {
     var dialogDate by remember { mutableStateOf(LocalDate.now()) }
     var message by remember { mutableStateOf<String?>(null) }
     var pendingImport by remember { mutableStateOf<List<Entry>?>(null) }
+    var confirmDelete by remember { mutableStateOf<Entry?>(null) }
+    var lastBackup by remember { mutableStateOf(BackupInfo.get(context)) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -113,6 +131,8 @@ fun CalendarScreen() {
                     out.write(Backup.toJson(entries).toByteArray(Charsets.UTF_8))
                 }
             }.onSuccess {
+                BackupInfo.set(context, LocalDate.now())
+                lastBackup = LocalDate.now()
                 message = "Mentés elkészült (${entries.size} bejegyzés)."
             }.onFailure {
                 message = "A mentés nem sikerült."
@@ -168,13 +188,32 @@ fun CalendarScreen() {
                 EntryStore.save(context, entries)
                 showDialog = false
             },
+            // A kuka gomb csak megerősítést kér, a törlés a következő panelen történik
             onDelete = if (target == null) null else {
-                {
+                { confirmDelete = target }
+            }
+        )
+    }
+
+    // Törlés megerősítése
+    confirmDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            containerColor = Color(0xFF141417),
+            tonalElevation = 0.dp,
+            title = { Text("Törlés") },
+            text = { Text("Biztosan törlöd ezt: „${target.title}”?") },
+            confirmButton = {
+                TextButton(onClick = {
                     Scheduler.cancel(context, target.id)
                     entries = entries.filter { it.id != target.id }
                     EntryStore.save(context, entries)
+                    confirmDelete = null
                     showDialog = false
-                }
+                }) { Text("Törlés") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = null }) { Text("Mégse") }
             }
         )
     }
@@ -222,6 +261,18 @@ fun CalendarScreen() {
     Column(
         Modifier
             .fillMaxSize()
+            // Húzás balra: következő hónap, jobbra: előző hónap
+            .pointerInput(Unit) {
+                var total = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { total = 0f },
+                    onDragEnd = {
+                        if (total > 120f) month = month.minusMonths(1)
+                        else if (total < -120f) month = month.plusMonths(1)
+                    },
+                    onHorizontalDrag = { _, amount -> total += amount }
+                )
+            }
             .verticalScroll(rememberScrollState())
             .padding(12.dp)
     ) {
@@ -274,6 +325,15 @@ fun CalendarScreen() {
                 Text("Betöltés", color = Color.White)
             }
         }
+
+        // Mikor volt az utolsó mentés (30 nap után vagy ha még nem volt: figyelmeztető szín)
+        val (backupText, backupStale) = backupInfo(lastBackup, today)
+        Text(
+            text = backupText,
+            fontSize = 12.sp,
+            color = if (backupStale) WARN else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp, start = 4.dp)
+        )
 
         Spacer(Modifier.height(12.dp))
 

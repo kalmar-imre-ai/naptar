@@ -18,6 +18,7 @@ object Holidays {
         map[LocalDate.of(y, 12, 26)] = "Karácsony"
 
         val easter = easterSunday(y)
+        map[easter.minusDays(2)] = "Nagypéntek"
         map[easter] = "Húsvét"
         map[easter.plusDays(1)] = "Húsvét"
         map[easter.plusDays(49)] = "Pünkösd"

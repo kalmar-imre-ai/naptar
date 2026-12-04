@@ -68,14 +68,20 @@ object Notifier {
             data = Uri.parse("naptar://notif/dismiss/$id")
             putExtra(EXTRA_ID, id)
         }
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val snoozePi = PendingIntent.getBroadcast(ctx, 0, snoozeIntent, flags)
-        val dismissPi = PendingIntent.getBroadcast(ctx, 0, dismissIntent, flags)
+        // Az értesítésre koppintva megnyílik az alkalmazás
+        val openIntent = Intent(ctx, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val snoozePi = PendingIntent.getBroadcast(ctx, 0, snoozeIntent, piFlags)
+        val dismissPi = PendingIntent.getBroadcast(ctx, 0, dismissIntent, piFlags)
+        val openPi = PendingIntent.getActivity(ctx, 0, openIntent, piFlags)
 
         val notification = NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle("⏰ $title")
             .setContentText(body)
+            .setContentIntent(openPi)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)

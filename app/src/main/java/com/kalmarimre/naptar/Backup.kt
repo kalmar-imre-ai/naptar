@@ -1,10 +1,27 @@
 package com.kalmarimre.naptar
 
+import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+
+/** Az utolsó mentés dátumát jegyzi meg (csak a telefonon marad) */
+object BackupInfo {
+    private const val PREFS = "naptar"
+    private const val KEY = "last_backup"
+
+    fun get(ctx: Context): LocalDate? =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY, null)
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
+    fun set(ctx: Context, date: LocalDate) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY, date.toString()).apply()
+    }
+}
 
 object Backup {
     private const val APP = "simple-calendar"
