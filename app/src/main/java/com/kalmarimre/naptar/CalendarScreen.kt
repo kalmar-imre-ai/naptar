@@ -249,10 +249,10 @@ fun CalendarScreen() {
         val isFirst = occurrence == LocalDate.parse(target.date)
         var choice by remember { mutableStateOf(0) }
         val options = buildList {
-            add(0 to "Csak ez az előfordulás (${fmtFull(occurrence)})")
+            add(0 to "Csak ez (${fmtFull(occurrence)})")
             // Az első előfordulás előtt nincs mit törölni
-            if (!isFirst) add(1 to "Az összes korábbi előfordulás (ez megmarad)")
-            add(2 to "A teljes sorozat (korábbi és későbbi is)")
+            if (!isFirst) add(1 to "Az összes korábbi")
+            add(2 to "A teljes sorozat")
         }
         AlertDialog(
             onDismissRequest = { seriesDelete = null },

@@ -61,7 +61,7 @@ private val REPEATS = listOf(
 private val END_MODES = listOf(
     "forever" to "Örökké",
     "until" to "Eddig",
-    "count" to "Ennyiszer"
+    "count" to "Ennyi"
 )
 
 private val PANEL = Color(0xFF141417)
@@ -330,7 +330,7 @@ fun EntryDialog(
                                 val idx = END_MODES.indexOfFirst { it.first == endMode }
                                 endMode = END_MODES[(idx + 1) % END_MODES.size].first
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(0.8f),
                             contentPadding = PaddingValues(horizontal = 8.dp)
                         ) {
                             Text(
@@ -342,7 +342,7 @@ fun EntryDialog(
                         when (endMode) {
                             "until" -> OutlinedButton(
                                 onClick = { showEndDate = true },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1.2f),
                                 contentPadding = PaddingValues(horizontal = 8.dp)
                             ) {
                                 Text(fmtDate(endDate), maxLines = 1, color = Color.White)
@@ -352,9 +352,9 @@ fun EntryDialog(
                                 onValueChange = { v -> countText = v.filter { it.isDigit() }.take(3) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1.2f)
                             )
-                            else -> Spacer(Modifier.weight(1f))
+                            else -> Spacer(Modifier.weight(1.2f))
                         }
                     }
                 }
