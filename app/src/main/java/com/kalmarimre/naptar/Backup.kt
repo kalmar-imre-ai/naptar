@@ -5,7 +5,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 
 /** Az utolsó mentés dátumát jegyzi meg (csak a telefonon marad) */
 object BackupInfo {
@@ -25,30 +24,20 @@ object BackupInfo {
 
 object Backup {
     private const val APP = "simple-calendar"
-    private val REPEATS = setOf("none", "daily", "weekly", "monthly", "quarterly", "yearly")
 
-    /** Mentési fájl szövege (ugyanaz a formátum, mint a web-pilotban) */
+    /** Mentési fájl szövege. A 3-as verzió az ismétlés végét és a kihagyott napokat is tárolja. */
     fun toJson(entries: List<Entry>): String {
         val arr = JSONArray()
-        entries.forEach { e ->
-            arr.put(JSONObject().apply {
-                put("id", e.id)
-                put("title", e.title)
-                put("date", e.date)
-                put("time", e.time)
-                put("repeat", e.repeat)
-                put("remind", e.remind)
-            })
-        }
+        entries.forEach { arr.put(it.toJson()) }
         return JSONObject().apply {
             put("app", APP)
-            put("version", 2)
+            put("version", 3)
             put("exportedAt", Instant.now().toString())
             put("entries", arr)
         }.toString(2)
     }
 
-    /** Beolvassa a mentési fájlt. Hibás fájlnál IllegalArgumentException. */
+    /** Beolvassa a mentési fájlt (a régi 2-es verziót is). Hibás fájlnál IllegalArgumentException. */
     fun fromJson(text: String): List<Entry> {
         val root = runCatching { JSONObject(text) }.getOrNull()
             ?: throw IllegalArgumentException("Ez a fájl nem érvényes biztonsági mentés.")
@@ -61,27 +50,7 @@ object Backup {
         val out = mutableListOf<Entry>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
-            val id = o.optString("id")
-            val title = o.optString("title")
-            val date = o.optString("date")
-            if (id.isEmpty() || title.isEmpty()) continue
-            if (runCatching { LocalDate.parse(date) }.isFailure) continue
-
-            var time = o.optString("time", "")
-            if (time.isNotEmpty() && runCatching { LocalTime.parse(time) }.isFailure) time = ""
-
-            val repeat = o.optString("repeat", "none").let { if (it in REPEATS) it else "none" }
-
-            out.add(
-                Entry(
-                    id = id,
-                    title = title,
-                    date = date,
-                    time = time,
-                    repeat = repeat,
-                    remind = o.optBoolean("remind", false)
-                )
-            )
+            Entry.fromJson(o)?.let { out.add(it) }
         }
         return out
     }

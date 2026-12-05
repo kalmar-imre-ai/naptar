@@ -16,6 +16,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,6 +62,10 @@ private fun fmtWhen(date: LocalDate, time: String?, name: String?): String {
         else -> base
     }
 }
+
+/** "2026. 12. 15." */
+private fun fmtFull(d: LocalDate): String =
+    "%04d. %02d. %02d.".format(d.year, d.monthValue, d.dayOfMonth)
 
 /** Az utolsó mentés ideje szövegben, és hogy érdemes-e már újat készíteni */
 private fun backupInfo(last: LocalDate?, today: LocalDate): Pair<String, Boolean> {
@@ -117,9 +122,12 @@ fun CalendarScreen() {
     var showDialog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     var dialogDate by remember { mutableStateOf(LocalDate.now()) }
+    // Az az előfordulás, amelyre a listában koppintottak (a törlés ehhez igazodik)
+    var occurrence by remember { mutableStateOf(LocalDate.now()) }
     var message by remember { mutableStateOf<String?>(null) }
     var pendingImport by remember { mutableStateOf<List<Entry>?>(null) }
     var confirmDelete by remember { mutableStateOf<Entry?>(null) }
+    var seriesDelete by remember { mutableStateOf<Entry?>(null) }
     var lastBackup by remember { mutableStateOf(BackupInfo.get(context)) }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -167,10 +175,24 @@ fun CalendarScreen() {
         showDialog = true
     }
 
-    fun openEdit(e: Entry) {
+    fun openEdit(e: Entry, date: LocalDate) {
         editing = e
+        occurrence = date
         dialogDate = LocalDate.parse(e.date)
         showDialog = true
+    }
+
+    /** A teljes bejegyzés törlése (az emlékeztetővel együtt) */
+    fun removeEntry(e: Entry) {
+        Scheduler.cancel(context, e.id)
+        entries = entries.filter { it.id != e.id }
+        EntryStore.save(context, entries)
+    }
+
+    /** Egy bejegyzés lecserélése a módosított változatára */
+    fun replaceEntry(e: Entry) {
+        entries = entries.map { if (it.id == e.id) e else it }
+        EntryStore.save(context, entries)
     }
 
     if (showDialog) {
@@ -190,12 +212,18 @@ fun CalendarScreen() {
             },
             // A kuka gomb csak megerősítést kér, a törlés a következő panelen történik
             onDelete = if (target == null) null else {
-                { confirmDelete = target }
+                {
+                    if (target.repeat == "none") {
+                        confirmDelete = target
+                    } else {
+                        seriesDelete = target
+                    }
+                }
             }
         )
     }
 
-    // Törlés megerősítése
+    // Törlés megerősítése (nem ismétlődő bejegyzés)
     confirmDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
@@ -205,15 +233,69 @@ fun CalendarScreen() {
             text = { Text("Biztosan törlöd ezt: „${target.title}”?") },
             confirmButton = {
                 TextButton(onClick = {
-                    Scheduler.cancel(context, target.id)
-                    entries = entries.filter { it.id != target.id }
-                    EntryStore.save(context, entries)
+                    removeEntry(target)
                     confirmDelete = null
                     showDialog = false
                 }) { Text("Törlés") }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = null }) { Text("Mégse") }
+            }
+        )
+    }
+
+    // Törlés ismétlődő bejegyzésnél: melyik előfordulásokat törölje
+    seriesDelete?.let { target ->
+        val isFirst = occurrence == LocalDate.parse(target.date)
+        var choice by remember { mutableStateOf(0) }
+        val options = buildList {
+            add(0 to "Csak ez az előfordulás (${fmtFull(occurrence)})")
+            // Az első előfordulás előtt nincs mit törölni
+            if (!isFirst) add(1 to "Az összes korábbi előfordulás (ez megmarad)")
+            add(2 to "A teljes sorozat (korábbi és későbbi is)")
+        }
+        AlertDialog(
+            onDismissRequest = { seriesDelete = null },
+            containerColor = Color(0xFF141417),
+            tonalElevation = 0.dp,
+            title = { Text("Törlés") },
+            text = {
+                Column {
+                    Text(
+                        text = target.title,
+                        fontSize = 15.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    options.forEach { (key, label) ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { choice = key },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = choice == key, onClick = { choice = key })
+                            Text(label, fontSize = 14.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    when (choice) {
+                        // Ha ez volt az utolsó előfordulás, az egész bejegyzés törlődik
+                        0 -> target.withoutOccurrence(occurrence)
+                            ?.let { replaceEntry(it) }
+                            ?: removeEntry(target)
+                        1 -> replaceEntry(target.withoutPast(occurrence))
+                        else -> removeEntry(target)
+                    }
+                    seriesDelete = null
+                    showDialog = false
+                }) { Text("Törlés") }
+            },
+            dismissButton = {
+                TextButton(onClick = { seriesDelete = null }) { Text("Mégse") }
             }
         )
     }
@@ -442,7 +524,7 @@ fun CalendarScreen() {
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .clickable { openEdit(e) }
+                            .clickable { openEdit(e, date) }
                             .padding(vertical = 4.dp)
                     ) {
                         Text(

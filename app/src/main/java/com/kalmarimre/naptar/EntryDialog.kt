@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.LocalDate
@@ -53,6 +55,13 @@ private val REPEATS = listOf(
     "monthly" to "Havonta",
     "quarterly" to "Negyedévente",
     "yearly" to "Évente"
+)
+
+// Az ismétlés vége: koppintásra a következő módra vált
+private val END_MODES = listOf(
+    "forever" to "Örökké",
+    "until" to "Eddig",
+    "count" to "Ennyiszer"
 )
 
 private val PANEL = Color(0xFF141417)
@@ -107,6 +116,32 @@ private fun TrashButton(onClick: () -> Unit) {
     }
 }
 
+/** Dátumválasztó panel (a kezdő és a befejező dátumhoz is ezt használjuk) */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DatePickDialog(
+    initial: LocalDate,
+    onPick: (LocalDate) -> Unit,
+    onClose: () -> Unit
+) {
+    val state = rememberDatePickerState(initialSelectedDateMillis = initial.toMillis())
+    DatePickerDialog(
+        onDismissRequest = onClose,
+        confirmButton = {
+            TextButton(onClick = {
+                state.selectedDateMillis?.let { onPick(it.toLocalDate()) }
+                onClose()
+            }) { Text("OK") }
+        },
+        dismissButton = {
+            TextButton(onClick = onClose) { Text("Mégse") }
+        },
+        tonalElevation = 0.dp
+    ) {
+        DatePicker(state = state)
+    }
+}
+
 /**
  * Szerkesztő panel. initial = null esetén új bejegyzés.
  * onDelete = null esetén nincs törlés gomb.
@@ -129,11 +164,57 @@ fun EntryDialog(
     var showTime by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
+    // Az ismétlés vége
+    var endMode by remember {
+        mutableStateOf(
+            when {
+                initial == null -> "forever"
+                initial.endDate.isNotEmpty() -> "until"
+                initial.count > 0 -> "count"
+                else -> "forever"
+            }
+        )
+    }
+    // Amíg nem választott végdátumot, a kezdés utáni egy hónap a javaslat
+    var endDateSel by remember {
+        mutableStateOf(
+            initial?.endDate?.takeIf { it.isNotEmpty() }?.let { LocalDate.parse(it) }
+        )
+    }
+    var countText by remember {
+        mutableStateOf(initial?.count?.takeIf { it > 0 }?.toString() ?: "10")
+    }
+    var showEndDate by remember { mutableStateOf(false) }
+    val endDate = endDateSel ?: date.plusMonths(1)
+
     fun save() {
         if (title.isBlank()) {
             errorMsg = "Adj meg címet."
             return
         }
+
+        var endDateStr = ""
+        var countVal = 0
+        if (repeat != "none") {
+            when (endMode) {
+                "until" -> {
+                    if (endDate.isBefore(date)) {
+                        errorMsg = "A befejezés nem lehet a kezdés előtt."
+                        return
+                    }
+                    endDateStr = endDate.toString()
+                }
+                "count" -> {
+                    val n = countText.toIntOrNull()
+                    if (n == null || n !in 1..999) {
+                        errorMsg = "Az alkalmak száma 1 és 999 között lehet."
+                        return
+                    }
+                    countVal = n
+                }
+            }
+        }
+
         onSave(
             Entry(
                 id = initial?.id ?: UUID.randomUUID().toString(),
@@ -141,28 +222,30 @@ fun EntryDialog(
                 date = date.toString(),
                 time = time,
                 repeat = repeat,
-                remind = remind
+                remind = remind,
+                endDate = endDateStr,
+                count = countVal,
+                skipped = initial?.skipped ?: emptyList(),
+                // A kezdő dátum átállítása után a régi igazítás már nem érvényes
+                dom = if (initial != null && date.toString() == initial.date) initial.dom else 0
             )
         )
     }
 
     if (showDate) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = date.toMillis())
-        DatePickerDialog(
-            onDismissRequest = { showDate = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { date = it.toLocalDate() }
-                    showDate = false
-                }) { Text("OK") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDate = false }) { Text("Mégse") }
-            },
-            tonalElevation = 0.dp
-        ) {
-            DatePicker(state = state)
-        }
+        DatePickDialog(
+            initial = date,
+            onPick = { date = it },
+            onClose = { showDate = false }
+        )
+    }
+
+    if (showEndDate) {
+        DatePickDialog(
+            initial = endDate,
+            onPick = { endDateSel = it },
+            onClose = { showEndDate = false }
+        )
     }
 
     if (showTime) {
@@ -234,6 +317,48 @@ fun EntryDialog(
                 ) {
                     Text(label, color = Color.White)
                 }
+
+                // Az ismétlés vége (csak ismétlődő bejegyzésnél): Örökké / Eddig [dátum] / Ennyiszer [szám]
+                if (repeat != "none") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val idx = END_MODES.indexOfFirst { it.first == endMode }
+                                endMode = END_MODES[(idx + 1) % END_MODES.size].first
+                            },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) {
+                            Text(
+                                END_MODES.first { it.first == endMode }.second,
+                                maxLines = 1,
+                                color = Color.White
+                            )
+                        }
+                        when (endMode) {
+                            "until" -> OutlinedButton(
+                                onClick = { showEndDate = true },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp)
+                            ) {
+                                Text(fmtDate(endDate), maxLines = 1, color = Color.White)
+                            }
+                            "count" -> OutlinedTextField(
+                                value = countText,
+                                onValueChange = { v -> countText = v.filter { it.isDigit() }.take(3) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f)
+                            )
+                            else -> Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = remind, onCheckedChange = { remind = it })
                     Text("Hangjelzés")
