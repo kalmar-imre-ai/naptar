@@ -25,5 +25,5 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Debug APK fordítása
-        run: gradle assembleDebug
+      - name: Tesztek futtatása és debug APK fordítása
+        run: gradle testDebugUnitTest assembleDebug
