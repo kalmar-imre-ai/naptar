@@ -5,6 +5,10 @@
 [![Legfrissebb kiadás](https://img.shields.io/github/v/release/kalmar-imre-ai/naptar)](https://github.com/kalmar-imre-ai/naptar/releases/latest)
 ![Platform: Android](https://img.shields.io/badge/platform-Android-3DDC84)
 
+<p align="center">
+  <img src="docs/screenshot.png" alt="A Naptár főképernyője" width="300">
+</p>
+
 ## ✨ Főbb jellemzők
 
 - 🔒 **Adatvédelem:** nincs internet engedély és nincs követés
