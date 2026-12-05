@@ -69,3 +69,7 @@ gradle testDebugUnitTest
 Ez egy kísérleti, személyes célú alkalmazás. Az emlékeztetők pontos időzítésűek, de egyes telefongyártók agresszív akkumulátor-takarékossága ettől még késleltetheti őket. Érdemes egyszer kipróbálni egy emlékeztetőt, és ha késik, az app akkumulátor-beállításainál kivenni a korlátozásból.
 
 A magyar ünnepnapok listája nem tartalmazza az áthelyezett munkanapokat.
+
+## 📄 Licenc
+
+MIT licenc, részletek a [LICENSE](LICENSE) fájlban.
