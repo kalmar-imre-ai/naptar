@@ -11,6 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          # A teljes előzmény kell, hogy a kiadási jegyzet az előző kiadás óta történt változásokat listázza
+          fetch-depth: 0
 
       - uses: actions/setup-java@v5
         with:
@@ -36,7 +39,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v1.0.${{ github.run_number }}"
-          cp app/build/outputs/apk/release/app-release.apk "naptar-$TAG.apk"
-          gh release create "$TAG" "naptar-$TAG.apk" \
+          APK="naptar-$TAG.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+
+          # Ellenőrző összeg a letöltés ellenőrzéséhez
+          sha256sum "$APK" > "$APK.sha256"
+
+          # Kiadási jegyzet: a commitok címei az előző kiadás óta
+          PREV=$(gh release list --limit 1 --json tagName --jq '.[0].tagName // empty')
+          if [ -n "$PREV" ] && git rev-parse -q --verify "refs/tags/$PREV" > /dev/null; then
+            CHANGES=$(git log --pretty='- %s' "$PREV..HEAD")
+          else
+            CHANGES=$(git log --pretty='- %s' -n 10)
+          fi
+
+          gh release create "$TAG" "$APK" "$APK.sha256" \
             --title "Naptár $TAG" \
-            --notes "Automatikus build"
+            --notes "${CHANGES:-Automatikus build}"
