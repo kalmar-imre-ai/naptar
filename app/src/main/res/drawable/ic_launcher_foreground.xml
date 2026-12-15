@@ -5,27 +5,14 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Római stílusú, stilizált K betű (fehér, talpas) -->
+    <!-- Növekvő holdsarló (a római hónap újholddal indult), fehér -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M36.0,31.4 L43.0,31.4 L43.0,76.6 L36.0,76.6 Z" />
+        android:pathData="M40.39,32.65 A23.00,23.00 0 1 1 40.39,75.35 A21.50,21.50 0 1 0 40.39,32.65 Z" />
+
+    <!-- Arany pont: a hónap első napja (kalendae) -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M31.5,29.0 L47.5,29.0 L47.5,31.4 L31.5,31.4 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M31.5,76.6 L47.5,76.6 L47.5,79.0 L31.5,79.0 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M38.6,54.2 L43.4,54.2 L71.2,29.0 L66.4,29.0 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M36.2,54.2 L45.8,54.2 L73.2,79.0 L63.5,79.0 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M61.0,29.0 L76.5,29.0 L76.5,31.4 L61.0,31.4 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M60.8,76.6 L76.5,76.6 L76.5,79.0 L60.8,79.0 Z" />
+        android:fillColor="#FFC857"
+        android:pathData="M36.05,54.00 a2.9,2.9 0 1,0 5.8,0 a2.9,2.9 0 1,0 -5.8,0 z" />
 
 </vector>
