@@ -21,7 +21,6 @@ const val ACTION_DISMISS = "com.kalmarimre.naptar.DISMISS"
 const val EXTRA_ID = "entry_id"
 const val EXTRA_TITLE = "entry_title"
 const val EXTRA_BODY = "entry_body"
-const val EXTRA_TRIGGER = "trigger_ms"
 const val SNOOZE_MINUTES = 10
 
 private const val CHANNEL_ID = "reminders"
@@ -112,18 +111,11 @@ class ReminderReceiver : BroadcastReceiver() {
 
         when (intent.action) {
             ACTION_FIRE -> {
-                // ÁTMENETI DIAGNOSZTIKA: mennyivel később érkezett a riasztás a tervezett időnél
-                val trig = intent.getLongExtra(EXTRA_TRIGGER, 0L)
-                val lateS = if (trig > 0L) (System.currentTimeMillis() - trig) / 1000 else -1L
-                val exactOk = Build.VERSION.SDK_INT < 31 ||
-                    (context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms()
-                val diag = " | DIAG késés: ${lateS} mp, Android ${Build.VERSION.SDK_INT}, pontos: $exactOk"
-
                 // Előbb a következő előfordulást ütemezzük, hogy egy értesítési hiba ne törje meg a láncot
                 runCatching {
                     EntryStore.load(context).firstOrNull { it.id == id }?.let { Scheduler.schedule(context, it) }
                 }
-                runCatching { Notifier.show(context, id, title, body + diag) }
+                runCatching { Notifier.show(context, id, title, body) }
             }
             ACTION_SNOOZE -> {
                 NotificationManagerCompat.from(context).cancel(id.hashCode())

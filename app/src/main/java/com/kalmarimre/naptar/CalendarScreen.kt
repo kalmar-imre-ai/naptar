@@ -387,7 +387,7 @@ fun CalendarScreen() {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(
-                onClick = { exportLauncher.launch("naptar-mentes-${LocalDate.now()}.json") },
+                onClick = { exportLauncher.launch("kalendae-mentes-${LocalDate.now()}.json") },
                 modifier = Modifier.weight(1f)
             ) {
                 Text("Mentés", color = Color.White)

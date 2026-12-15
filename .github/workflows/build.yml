@@ -38,7 +38,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v1.0.$((52 + ${{ github.run_number }}))"
-          APK="naptar-$TAG.apk"
+          APK="kalendae-$TAG.apk"
           cp app/build/outputs/apk/release/app-release.apk "$APK"
 
           # Ellenőrző összeg a letöltés ellenőrzéséhez
@@ -53,5 +53,5 @@ jobs:
           fi
 
           gh release create "$TAG" "$APK" "$APK.sha256" \
-            --title "Naptár $TAG" \
+            --title "Kalendae $TAG" \
             --notes "${CHANGES:-Automatikus build}"

@@ -35,7 +35,7 @@ object Scheduler {
         val next = nextTrigger(e, LocalDateTime.now()) ?: return
         val millis = next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val intent = buildIntent(
-            ctx, "naptar://entry/${e.id}", e.id, e.title, fmtWhen(next.toLocalDate(), e.time), millis
+            ctx, "naptar://entry/${e.id}", e.id, e.title, fmtWhen(next.toLocalDate(), e.time)
         )
         setAlarm(ctx, millis, pending(ctx, intent))
     }
@@ -60,20 +60,17 @@ object Scheduler {
     /** Szundi: újra szól a megadott idő múlva */
     fun snooze(ctx: Context, id: String, title: String, minutes: Int) {
         val millis = System.currentTimeMillis() + minutes * 60_000L
-        val intent = buildIntent(ctx, "naptar://snooze/$id", id, title, "Szundi után", millis)
+        val intent = buildIntent(ctx, "naptar://snooze/$id", id, title, "Szundi után")
         setAlarm(ctx, millis, pending(ctx, intent))
     }
 
-    private fun buildIntent(
-        ctx: Context, uri: String, id: String, title: String, body: String, triggerMillis: Long = 0L
-    ): Intent {
+    private fun buildIntent(ctx: Context, uri: String, id: String, title: String, body: String): Intent {
         return Intent(ctx, ReminderReceiver::class.java).apply {
             action = ACTION_FIRE
             data = Uri.parse(uri)
             putExtra(EXTRA_ID, id)
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_BODY, body)
-            putExtra(EXTRA_TRIGGER, triggerMillis)
         }
     }
 

@@ -42,7 +42,7 @@ object Backup {
         val root = runCatching { JSONObject(text) }.getOrNull()
             ?: throw IllegalArgumentException("Ez a fájl nem érvényes biztonsági mentés.")
         if (root.optString("app") != APP) {
-            throw IllegalArgumentException("Ez nem naptár-biztonsági mentés.")
+            throw IllegalArgumentException("Ez nem Kalendae-biztonsági mentés.")
         }
         val arr = root.optJSONArray("entries")
             ?: throw IllegalArgumentException("A mentésből hiányoznak a bejegyzések.")
