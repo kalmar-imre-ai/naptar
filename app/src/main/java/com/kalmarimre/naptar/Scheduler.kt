@@ -87,11 +87,22 @@ object Scheduler {
 
     private fun setAlarm(ctx: Context, millis: Long, pi: PendingIntent) {
         val am = alarm(ctx)
-        if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
-            // Pontos engedély nélkül is működik, csak kis eltéréssel
+        try {
+            when {
+                // Android 13+: a USE_EXACT_ALARM nem vonható vissza, ezért nincs mit ellenőrizni
+                Build.VERSION.SDK_INT >= 33 ->
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
+                // Android 12: a felhasználó visszavonhatja, ezért ellenőrizzük
+                Build.VERSION.SDK_INT >= 31 && am.canScheduleExactAlarms() ->
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
+                // Android 11 és régebbi: nem kell külön engedély
+                Build.VERSION.SDK_INT < 31 ->
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
+                // Android 12 engedély nélkül: pontatlan riasztás (késhet)
+                else -> am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
+            }
+        } catch (e: SecurityException) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
-        } else {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
         }
     }
 }

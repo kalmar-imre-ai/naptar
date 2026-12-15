@@ -111,8 +111,11 @@ class ReminderReceiver : BroadcastReceiver() {
 
         when (intent.action) {
             ACTION_FIRE -> {
-                Notifier.show(context, id, title, body)
-                EntryStore.load(context).firstOrNull { it.id == id }?.let { Scheduler.schedule(context, it) }
+                // Előbb a következő előfordulást ütemezzük, hogy egy értesítési hiba ne törje meg a láncot
+                runCatching {
+                    EntryStore.load(context).firstOrNull { it.id == id }?.let { Scheduler.schedule(context, it) }
+                }
+                runCatching { Notifier.show(context, id, title, body) }
             }
             ACTION_SNOOZE -> {
                 NotificationManagerCompat.from(context).cancel(id.hashCode())
